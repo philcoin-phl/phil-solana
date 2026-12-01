@@ -11,7 +11,8 @@
     "phl_sale": "DbwFoJW2yy9gPYxj57zBfCoEDz5dvUeJaDMEg4sobm2E",
     "phl_pool": "9GCoKGXADt8Cjp7EAuxBSN8UCD2oD179smZHFVeQhev1",
     "phl_membership": "E3QrV3ECT3gHWWPcc6i53Zy9NXBqTYB68uZd3RDgdB4p",
-    "phl_subscriptions": "9iEcAeYpenj7pBCWpetaTG3rBDWk5zro4zYRcicLgNKd"
+    "phl_subscriptions": "9iEcAeYpenj7pBCWpetaTG3rBDWk5zro4zYRcicLgNKd",
+    "phl_rewards": "GbUpEe6xjs2Mn8iLycxqkYZHjKRXar74hzfSxK76i1fP"
   },
   "phl_airdrop": {
     "config": "9MjBgFbZtsDbV8S69pfyYpWPvD4e5pMKh7zGPFqzgFYi",
@@ -55,5 +56,21 @@
     "pro_period": 2592000,
     "pro_alt_token": "CbMzB9psKpUNGq8z5MAjUkvfoTzksyBspEBAeGcKEPpx",
     "radio_executive_share_bps": 1000
+  },
+  "phl_rewards": {
+    "config": "BqiQnd1XZAoFYheCCsH1dpQmq9jqAJA1CUCt2T27zPeH",
+    "vault": "66cCJJKyjEUaLVRHKYgXmWQ7rgmzPyGTFBLZwzWQo1kT",
+    "manager": "9zaDnB5GBfWdrLFijnxMM6AhgFkdJdUEq5EvaTiohRYd",
+    "fee_receiver": "2y3ed6vvjg1QyPEKkDGGmXoCDRgk3ZZKwSG8jaLk3PTL",
+    "charities": [
+      "BbePRdM1G8m9f4YJ3a2ayomHspD3Gqn6PLueVdJpzYay",
+      "DG9AqhqniGpFWUucPUVeHYjT5WdEpC5G38jbRz4MW3Lg"
+    ],
+    "smoke_user": "9Ya6U6Ppxtm9hi5zxTYzrKDay1FMKPRiDSpbnBEPWKjg",
+    "user_share_bps": 5000,
+    "charity_share_bps": 4000,
+    "development_share_bps": 1000,
+    "claim_delay": 60,
+    "max_claim_amount": "5000000000000"
   }
 }

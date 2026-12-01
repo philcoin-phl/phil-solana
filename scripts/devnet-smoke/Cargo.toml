@@ -11,6 +11,7 @@ phl-sale = { path = "../../programs/phl-sale", features = ["no-entrypoint"] }
 phl-pool = { path = "../../programs/phl-pool", features = ["no-entrypoint"] }
 phl-membership = { path = "../../programs/phl-membership", features = ["no-entrypoint"] }
 phl-subscriptions = { path = "../../programs/phl-subscriptions", features = ["no-entrypoint"] }
+phl-rewards = { path = "../../programs/phl-rewards", features = ["no-entrypoint"] }
 anchor-lang = "1.1.2"
 anchor-spl = "1.1.2"
 solana-rpc-client = { version = "3.1", default-features = false }

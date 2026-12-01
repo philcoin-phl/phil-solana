@@ -1,6 +1,6 @@
 # Smoke test na devnet
 
-Inicialização e teste ponta a ponta de `phl_airdrop`, `phl_sale`, `phl_pool`, `phl_membership` e `phl_subscriptions` na devnet, em 30/nov/2026. Endereços em `deployments/devnet.json`.
+Inicialização e teste ponta a ponta de `phl_airdrop`, `phl_sale`, `phl_pool`, `phl_membership` e `phl_subscriptions` na devnet, em 30/nov/2026, e de `phl_rewards` em 01/dez/2026. Endereços em `deployments/devnet.json`.
 
 ## O que foi inicializado
 
@@ -23,6 +23,8 @@ O cliente fica em `scripts/devnet-smoke` (membro do workspace). Lê a URL do RPC
 ```sh
 cargo run -p devnet-smoke -- init    # idempotente: pula o que já existe
 cargo run -p devnet-smoke -- smoke
+cargo run -p devnet-smoke -- init rewards    # só phl_rewards
+cargo run -p devnet-smoke -- smoke rewards   # só phl_rewards
 ```
 
 `smoke` faz, conferindo saldos depois de cada passo:
@@ -79,3 +81,33 @@ A segunda rodada do `smoke` também repetiu airdrop (campanha #2), sale e pool c
 | devolver SOL do assinante efêmero | [`44tjXRFL…`](https://explorer.solana.com/tx/44tjXRFL5D8HoYWW9MfHvAMVdjGpV3C2NBSyaQs76qCVpzy8cPFGGGA1Ts8npZ3w5rn3N8Us6Bt76fo5HQJBgc11?cluster=devnet) |
 
 Custo total: 0,0127 SOL na primeira etapa (mint USDT + init + 1 smoke) e 0,0209 SOL na segunda (conta USDT extra + init dos dois programas + 1 smoke completo).
+
+### phl_rewards
+
+Programa `GbUpEe6xjs2Mn8iLycxqkYZHjKRXar74hzfSxK76i1fP`, inicializado em 01/dez/2026.
+
+- Config `BqiQnd1XZAoFYheCCsH1dpQmq9jqAJA1CUCt2T27zPeH`, vault PHL `66cCJJKyjEUaLVRHKYgXmWQ7rgmzPyGTFBLZwzWQo1kT` (PDA, authority = config). Manager = carteira dev. Mint = PHL.
+- Split: usuário 5000 bps, charity 4000 bps, desenvolvimento 1000 bps. `claim_delay` de 60 s (curto de propósito, para provar o claim com atraso na devnet). `max_claim_amount` = 5.000 PHL.
+- Fee receiver `2y3ed6vvjg1QyPEKkDGGmXoCDRgk3ZZKwSG8jaLk3PTL`, charities `BbePRdM1G8m9f4YJ3a2ayomHspD3Gqn6PLueVdJpzYay` (2500 bps) e `DG9AqhqniGpFWUucPUVeHYjT5WdEpC5G38jbRz4MW3Lg` (1500 bps), usuário de teste `9Ya6U6Ppxtm9hi5zxTYzrKDay1FMKPRiDSpbnBEPWKjg`. São keypairs descartáveis em `~/.config/solana/phl-rewards-*.json` (fora do repo), criados pelo `init` se não existirem, cada um com sua ATA PHL.
+- Vault abastecido com 100.000 PHL via `mint_to` (a carteira dev é a mint authority).
+
+`smoke rewards` faz quatro fluxos de 1.000 PHL cada, conferindo vault, usuário, fee e as duas charities depois de cada um (esperado por claim: −1.000 no vault, +500 / +100 / +250 / +150):
+
+- `create_ticket_and_claim` do manager: paga na hora.
+- `request_claim` + `claim_single_instant` do manager: paga sem esperar o delay.
+- `request_custom_claim` (3.600 s) + `cancel_claim`: status `Rejected`, saldos iguais.
+- `request_claim` (60 s): um `claim` do usuário é simulado antes do prazo e falha com `RequestIsNotClaimableYet`; depois que o relógio da devnet passa do `claim_time`, o usuário (não manager) assina o `claim` e recebe.
+
+Saldos ao fim da primeira rodada: vault 97.000 PHL, usuário 1.500, fee 300, charity 1 750, charity 2 450. O `create_ticket_and_claim` não gera conta de claim; os três claims com request deixam PDAs `ClaimRequest` (o rent fica nelas, não há instrução de fechar). Custo: 0,004462 SOL no init e 0,004196 SOL por rodada de smoke.
+
+| Passo | Tx |
+|---|---|
+| contas PHL (ATA) do usuário de teste, do fee receiver e das 2 charities | [`5EzAb1k4…`](https://explorer.solana.com/tx/5EzAb1k4QARcT7x49VWSKztsAbEdbjykbEQc54Un9zGwdwWXffb13b21uA5oknACHxki7Aqc5bhEafgksAKxaXCz?cluster=devnet) |
+| phl_rewards initialize (50/40/10, delay 60 s) + mint 100.000 PHL no vault | [`4uqNkz8M…`](https://explorer.solana.com/tx/4uqNkz8MNtqCn312XwaqHz23UWncwHW1h4fLUXgKRk9EMKf2nBFFKJbfjVDG7TFf4kT1rock82BCZKJ4w9aEV67p?cluster=devnet) |
+| `create_ticket_and_claim` #1, 1.000 PHL: 500 usuário, 100 fee, 250 + 150 charities | [`47SXii6y…`](https://explorer.solana.com/tx/47SXii6yWx586eq8BUevKWbm21cv1HbzdpjbzVGhfL95X7uACZ3SBRJyHGvBDFD8cmSxTkF8p6F5yFAixyRjZu3e?cluster=devnet) |
+| `request_claim` #2 (1.000 PHL, delay padrão de 60 s) | [`38QBUM38…`](https://explorer.solana.com/tx/38QBUM38Cr1QSYoZctcbSwVarnuYuYLmSTz7H7bjBAWVE6KeBpbVRS7dcJhb2yAG4hKugZaDJDVmu43LiAGsJ5es?cluster=devnet) |
+| `claim_single_instant` #2 pelo manager, sem esperar o delay (status `Claimed`) | [`2CQrqB5x…`](https://explorer.solana.com/tx/2CQrqB5xqSLNBPGaxTbobwEQw5ARsxqzQKqz6x6LTUgp8gnASehtwfEpARwTGWG5P4xQnFUUZ1a1pPWEuQpUeP2a?cluster=devnet) |
+| `request_custom_claim` #3 com delay de 3.600 s | [`3LkJnUWQ…`](https://explorer.solana.com/tx/3LkJnUWQGnEtFqbyhhURx5A9ynK7qYHU6xTtCCKexodJWasULCgnHY9E4GfFf7sczSi8nPzADmG768mqkfj5PUro?cluster=devnet) |
+| `cancel_claim` #3 (status `Rejected`, nenhum saldo mexe) | [`5jy6u7VD…`](https://explorer.solana.com/tx/5jy6u7VDdQpcQu35QzTc34PkcvskYMQgv6QL1ZDoSASHDcx5YcAJqcq7DNNYfsHULSMppMh9tFqaHttteUbTYMnG?cluster=devnet) |
+| `request_claim` #4 (delay padrão de 60 s) | [`3YWQHuze…`](https://explorer.solana.com/tx/3YWQHuzeVtcuYqJ9wTpx8NstjbMZ4TqnBFqXPLyCSYTGWfiz79UYZTtwHwdhvUUSfc3mfbsze8pCSnDBfUxJMPMT?cluster=devnet) |
+| `claim` #4 assinado pelo usuário (não manager), depois do `claim_time` | [`L8gpRbEc…`](https://explorer.solana.com/tx/L8gpRbEcAUEQwrvHkH38REuraDECVJKNhN2wPGbB7mvSjSnVwVoVCojwaAUjeL2yLDitB166w3XrXQQ1TQmSb8g?cluster=devnet) |

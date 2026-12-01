@@ -1311,6 +1311,7 @@ dependencies = [
  "phl-airdrop",
  "phl-membership",
  "phl-pool",
+ "phl-rewards",
  "phl-sale",
  "phl-subscriptions",
  "serde_json",
@@ -2744,6 +2745,22 @@ dependencies = [
  "solana-keypair",
  "solana-message",
  "solana-program-option",
+ "solana-program-pack",
+ "solana-signer",
+ "solana-transaction",
+]
+
+[[package]]
+name = "phl-rewards"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "anchor-spl",
+ "litesvm",
+ "solana-account",
+ "solana-clock 3.2.1",
+ "solana-keypair",
+ "solana-message",
  "solana-program-pack",
  "solana-signer",
  "solana-transaction",

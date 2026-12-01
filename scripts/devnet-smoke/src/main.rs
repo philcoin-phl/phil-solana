@@ -14,7 +14,7 @@ use {
     },
     base64::{engine::general_purpose::STANDARD as BASE64, Engine},
     solana_commitment_config::CommitmentConfig,
-    solana_keypair::{read_keypair_file, Keypair},
+    solana_keypair::{read_keypair_file, write_keypair_file, Keypair},
     solana_rpc_client::rpc_client::RpcClient,
     solana_rpc_client_api::response::RpcSimulateTransactionResult,
     solana_sdk_ids::{ed25519_program, sysvar},
@@ -945,18 +945,320 @@ fn smoke_pool(devnet: &Devnet) {
     println!("  sell record day {} sold {}, reserves {:?}", record.day, record.sold, reserves());
 }
 
+const REWARDS_USER_BPS: u16 = 5_000;
+const REWARDS_CHARITY_BPS: u16 = 4_000;
+const REWARDS_DEVELOPMENT_BPS: u16 = 1_000;
+const REWARDS_CLAIM_DELAY: i64 = 60;
+const REWARDS_CHARITY_SPLIT_BPS: [u16; 2] = [2_500, 1_500];
+const REWARDS_VAULT_FUNDING: u64 = 100_000 * PHL;
+const REWARDS_CLAIM_AMOUNT: u64 = 1_000 * PHL;
+
+fn load_or_create_keypair(name: &str) -> Keypair {
+    let path = home_path(&format!(".config/solana/{name}.json"));
+    if std::path::Path::new(&path).exists() {
+        return expect(read_keypair_file(&path), "read keypair");
+    }
+    let keypair = Keypair::new();
+    expect(write_keypair_file(&keypair, &path), "write keypair");
+    keypair
+}
+
+struct Rewards {
+    config: Pubkey,
+    vault: Pubkey,
+    fee_receiver: Keypair,
+    user: Keypair,
+    charities: Vec<Keypair>,
+}
+
+impl Rewards {
+    fn load() -> Self {
+        Rewards {
+            config: pda(&[phl_rewards::CONFIG_SEED], &phl_rewards::id()),
+            vault: pda(&[phl_rewards::VAULT_SEED], &phl_rewards::id()),
+            fee_receiver: load_or_create_keypair("phl-rewards-fee-receiver"),
+            user: load_or_create_keypair("phl-rewards-user"),
+            charities: vec![load_or_create_keypair("phl-rewards-charity-1"), load_or_create_keypair("phl-rewards-charity-2")],
+        }
+    }
+
+    fn token_account(&self, devnet: &Devnet, owner: &Keypair) -> Pubkey {
+        get_associated_token_address(&owner.pubkey(), &devnet.phl_mint)
+    }
+
+    fn charity_shares(&self) -> Vec<phl_rewards::CharityShare> {
+        self.charities
+            .iter()
+            .zip(REWARDS_CHARITY_SPLIT_BPS)
+            .map(|(charity, share_bps)| phl_rewards::CharityShare { receiver: charity.pubkey(), share_bps })
+            .collect()
+    }
+
+    fn watched_accounts(&self, devnet: &Devnet) -> Vec<Pubkey> {
+        let mut accounts = vec![self.vault, self.token_account(devnet, &self.user), self.token_account(devnet, &self.fee_receiver)];
+        accounts.extend(self.charities.iter().map(|charity| self.token_account(devnet, charity)));
+        accounts
+    }
+
+    fn balances(&self, devnet: &Devnet) -> Vec<u64> {
+        self.watched_accounts(devnet).iter().map(|account| devnet.balance(account)).collect()
+    }
+
+    fn with_charity_accounts(&self, devnet: &Devnet, mut instruction: Instruction) -> Instruction {
+        instruction.accounts.extend(
+            self.charities
+                .iter()
+                .map(|charity| anchor_lang::solana_program::instruction::AccountMeta::new(self.token_account(devnet, charity), false)),
+        );
+        instruction
+    }
+
+    fn claim_request(&self, claim_id: u64) -> Pubkey {
+        pda(&[phl_rewards::CLAIM_SEED, &claim_id.to_le_bytes()], &phl_rewards::id())
+    }
+
+    fn next_claim_id(&self, devnet: &Devnet) -> u64 {
+        devnet.account::<phl_rewards::Config>(&self.config).claim_count + 1
+    }
+
+    fn execute_claim_accounts(&self, devnet: &Devnet, caller: Pubkey, claim_id: u64) -> phl_rewards::accounts::ExecuteClaim {
+        phl_rewards::accounts::ExecuteClaim {
+            caller,
+            config: self.config,
+            claim_request: self.claim_request(claim_id),
+            mint: devnet.phl_mint,
+            vault: self.vault,
+            user_token_account: self.token_account(devnet, &self.user),
+            fee_receiver_token_account: self.token_account(devnet, &self.fee_receiver),
+            token_program: spl_token::ID,
+        }
+    }
+
+    fn request_claim(&self, devnet: &Devnet, step: &str, custom_delay: Option<i64>) -> u64 {
+        let claim_id = self.next_claim_id(devnet);
+        let manager = devnet.payer.pubkey();
+        let accounts = phl_rewards::accounts::RequestClaim {
+            manager,
+            config: self.config,
+            claim_request: self.claim_request(claim_id),
+            system_program: system_program::ID,
+        };
+        let user = self.user.pubkey();
+        let charities = self.charity_shares();
+        let request = match custom_delay {
+            Some(delay) => instruction(
+                phl_rewards::id(),
+                phl_rewards::instruction::RequestCustomClaim { claim_id, user, amount: REWARDS_CLAIM_AMOUNT, charities, delay },
+                accounts,
+            ),
+            None => instruction(
+                phl_rewards::id(),
+                phl_rewards::instruction::RequestClaim { claim_id, user, amount: REWARDS_CLAIM_AMOUNT, charities },
+                accounts,
+            ),
+        };
+        devnet.send(&format!("{step} #{claim_id}"), &[request], &[]);
+        let claim: phl_rewards::ClaimRequest = devnet.account(&self.claim_request(claim_id));
+        assert_eq!(claim.status, phl_rewards::ClaimStatus::Pending);
+        assert_eq!(claim.amount, REWARDS_CLAIM_AMOUNT);
+        println!("  claim #{claim_id} pending, claim_time {}", claim.claim_time);
+        claim_id
+    }
+
+    fn claim_status(&self, devnet: &Devnet, claim_id: u64) -> phl_rewards::ClaimStatus {
+        devnet.account::<phl_rewards::ClaimRequest>(&self.claim_request(claim_id)).status
+    }
+}
+
+fn rewards_expected_deltas() -> Vec<u64> {
+    let charity_budget = REWARDS_CLAIM_AMOUNT * u64::from(REWARDS_CHARITY_BPS) / 10_000;
+    let mut deltas = vec![
+        REWARDS_CLAIM_AMOUNT * u64::from(REWARDS_USER_BPS) / 10_000,
+        REWARDS_CLAIM_AMOUNT * u64::from(REWARDS_DEVELOPMENT_BPS) / 10_000,
+    ];
+    deltas.extend(REWARDS_CHARITY_SPLIT_BPS.iter().map(|share| charity_budget * u64::from(*share) / u64::from(REWARDS_CHARITY_BPS)));
+    deltas
+}
+
+fn assert_rewards_payout(rewards: &Rewards, devnet: &Devnet, before: &[u64]) {
+    let after = rewards.balances(devnet);
+    let deltas = rewards_expected_deltas();
+    let paid_out: u64 = deltas.iter().sum();
+    assert_eq!(after[0], before[0] - paid_out, "vault");
+    for (index, delta) in deltas.iter().enumerate() {
+        assert_eq!(after[index + 1], before[index + 1] + delta, "recipient {index}");
+    }
+    println!("  balances vault/user/fee/charity1/charity2: {after:?}");
+}
+
+fn init_rewards(devnet: &Devnet) {
+    let rewards = Rewards::load();
+    let payer = devnet.payer.pubkey();
+    if devnet.exists(&rewards.config) {
+        println!("phl_rewards already initialized: {}", rewards.config);
+    } else {
+        let mut owners = vec![&rewards.user, &rewards.fee_receiver];
+        owners.extend(rewards.charities.iter());
+        devnet.send(
+            "phl_rewards PHL token accounts (user, fee receiver, 2 charities)",
+            &owners
+                .iter()
+                .map(|owner| create_associated_token_account_idempotent(&payer, &owner.pubkey(), &devnet.phl_mint, &spl_token::ID))
+                .collect::<Vec<_>>(),
+            &[],
+        );
+        devnet.send(
+            "phl_rewards initialize + mint 100,000 PHL to vault",
+            &[
+                instruction(
+                    phl_rewards::id(),
+                    phl_rewards::instruction::Initialize {
+                        params: phl_rewards::InitializeParams {
+                            manager: payer,
+                            fee_receiver: rewards.fee_receiver.pubkey(),
+                            user_share_bps: REWARDS_USER_BPS,
+                            charity_share_bps: REWARDS_CHARITY_BPS,
+                            development_share_bps: REWARDS_DEVELOPMENT_BPS,
+                            claim_delay: REWARDS_CLAIM_DELAY,
+                        },
+                    },
+                    phl_rewards::accounts::Initialize {
+                        payer,
+                        config: rewards.config,
+                        mint: devnet.phl_mint,
+                        vault: rewards.vault,
+                        token_program: spl_token::ID,
+                        system_program: system_program::ID,
+                    },
+                ),
+                expect(
+                    spl_token::instruction::mint_to(&spl_token::ID, &devnet.phl_mint, &rewards.vault, &payer, &[], REWARDS_VAULT_FUNDING),
+                    "mint_to instruction",
+                ),
+            ],
+            &[],
+        );
+    }
+    let config: phl_rewards::Config = devnet.account(&rewards.config);
+    assert_eq!(config.manager, payer);
+    assert_eq!(config.claim_delay, REWARDS_CLAIM_DELAY);
+    println!(
+        "rewards config {} vault {} ({} PHL units) fee_receiver {} user {} charities {:?}",
+        rewards.config,
+        rewards.vault,
+        devnet.balance(&rewards.vault),
+        rewards.fee_receiver.pubkey(),
+        rewards.user.pubkey(),
+        rewards.charities.iter().map(|charity| charity.pubkey()).collect::<Vec<_>>(),
+    );
+}
+
+fn smoke_rewards(devnet: &Devnet) {
+    let rewards = Rewards::load();
+    let manager = devnet.payer.pubkey();
+
+    let before = rewards.balances(devnet);
+    let ticket_id = rewards.next_claim_id(devnet);
+    devnet.send(
+        &format!("rewards create_ticket_and_claim #{ticket_id} (1,000 PHL)"),
+        &[rewards.with_charity_accounts(
+            devnet,
+            instruction(
+                phl_rewards::id(),
+                phl_rewards::instruction::CreateTicketAndClaim {
+                    user: rewards.user.pubkey(),
+                    amount: REWARDS_CLAIM_AMOUNT,
+                    charities: rewards.charity_shares(),
+                },
+                phl_rewards::accounts::CreateTicketAndClaim {
+                    manager,
+                    config: rewards.config,
+                    mint: devnet.phl_mint,
+                    vault: rewards.vault,
+                    user_token_account: rewards.token_account(devnet, &rewards.user),
+                    fee_receiver_token_account: rewards.token_account(devnet, &rewards.fee_receiver),
+                    token_program: spl_token::ID,
+                },
+            ),
+        )],
+        &[],
+    );
+    assert_rewards_payout(&rewards, devnet, &before);
+
+    let instant_id = rewards.request_claim(devnet, "rewards request_claim", None);
+    let before = rewards.balances(devnet);
+    devnet.send(
+        &format!("rewards claim_single_instant #{instant_id} (manager)"),
+        &[rewards.with_charity_accounts(
+            devnet,
+            instruction(
+                phl_rewards::id(),
+                phl_rewards::instruction::ClaimSingleInstant {},
+                rewards.execute_claim_accounts(devnet, manager, instant_id),
+            ),
+        )],
+        &[],
+    );
+    assert_eq!(rewards.claim_status(devnet, instant_id), phl_rewards::ClaimStatus::Claimed);
+    assert_rewards_payout(&rewards, devnet, &before);
+
+    let canceled_id = rewards.request_claim(devnet, "rewards request_custom_claim (delay 3600 s)", Some(3_600));
+    let before = rewards.balances(devnet);
+    devnet.send(
+        &format!("rewards cancel_claim #{canceled_id}"),
+        &[instruction(
+            phl_rewards::id(),
+            phl_rewards::instruction::CancelClaim {},
+            phl_rewards::accounts::CancelClaim { manager, config: rewards.config, claim_request: rewards.claim_request(canceled_id) },
+        )],
+        &[],
+    );
+    assert_eq!(rewards.claim_status(devnet, canceled_id), phl_rewards::ClaimStatus::Rejected);
+    assert_eq!(rewards.balances(devnet), before);
+    println!("  claim #{canceled_id} rejected, balances unchanged");
+
+    let delayed_id = rewards.request_claim(devnet, "rewards request_claim (delay 60 s)", None);
+    let user = rewards.user.pubkey();
+    let delayed_claim = || {
+        rewards.with_charity_accounts(
+            devnet,
+            instruction(phl_rewards::id(), phl_rewards::instruction::Claim {}, rewards.execute_claim_accounts(devnet, user, delayed_id)),
+        )
+    };
+    let early = devnet.simulate("rewards early claim simulation", &[delayed_claim()], &[&rewards.user]);
+    let early_logs = early.logs.unwrap_or_default().join("\n");
+    assert!(early.err.is_some() && early_logs.contains("RequestIsNotClaimableYet"), "early claim should fail: {early_logs}");
+    println!("  early claim by user simulated: RequestIsNotClaimableYet");
+
+    let claim_time = devnet.account::<phl_rewards::ClaimRequest>(&rewards.claim_request(delayed_id)).claim_time;
+    while devnet.chain_time() < claim_time {
+        sleep(Duration::from_secs(5));
+    }
+    let before = rewards.balances(devnet);
+    devnet.send(&format!("rewards claim #{delayed_id} by user (non-manager)"), &[delayed_claim()], &[&rewards.user]);
+    assert_eq!(rewards.claim_status(devnet, delayed_id), phl_rewards::ClaimStatus::Claimed);
+    assert_rewards_payout(&rewards, devnet, &before);
+}
+
 fn main() {
     let devnet = Devnet::connect();
     let lamports_before = expect(devnet.rpc.get_balance(&devnet.payer.pubkey()), "sol balance");
+    let only_rewards = std::env::args().nth(2).as_deref() == Some("rewards");
     match std::env::args().nth(1).as_deref() {
-        Some("init") => init(&devnet),
+        Some("init") if only_rewards => init_rewards(&devnet),
+        Some("init") => {
+            init(&devnet);
+            init_rewards(&devnet);
+        }
+        Some("smoke") if only_rewards => smoke_rewards(&devnet),
         Some("smoke") => {
             smoke_airdrop(&devnet);
             smoke_sale(&devnet);
             smoke_pool(&devnet);
             smoke_membership_and_subscriptions(&devnet);
+            smoke_rewards(&devnet);
         }
-        _ => panic!("usage: devnet-smoke init|smoke"),
+        _ => panic!("usage: devnet-smoke init|smoke [rewards]"),
     }
     let lamports_after = expect(devnet.rpc.get_balance(&devnet.payer.pubkey()), "sol balance");
     println!("SOL spent: {:.6}", (lamports_before - lamports_after) as f64 / 1e9);
