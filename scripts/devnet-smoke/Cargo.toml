@@ -1,0 +1,25 @@
+[package]
+name = "devnet-smoke"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+phl-airdrop = { path = "../../programs/phl-airdrop", features = ["no-entrypoint"] }
+phl-sale = { path = "../../programs/phl-sale", features = ["no-entrypoint"] }
+phl-pool = { path = "../../programs/phl-pool", features = ["no-entrypoint"] }
+phl-membership = { path = "../../programs/phl-membership", features = ["no-entrypoint"] }
+phl-subscriptions = { path = "../../programs/phl-subscriptions", features = ["no-entrypoint"] }
+phl-rewards = { path = "../../programs/phl-rewards", features = ["no-entrypoint"] }
+anchor-lang = "1.1.2"
+anchor-spl = "1.1.2"
+solana-rpc-client = { version = "3.1", default-features = false }
+solana-rpc-client-api = "3.1"
+solana-commitment-config = "3"
+solana-keypair = { version = "3.0.1", features = ["seed-derivable"] }
+solana-signer = "3.0.0"
+solana-transaction = "3.0.2"
+solana-sdk-ids = "3.1.0"
+base64 = "0.22"
+serde_json = "1"

@@ -1,0 +1,76 @@
+{
+  "phl_mint": "CbMzB9psKpUNGq8z5MAjUkvfoTzksyBspEBAeGcKEPpx",
+  "mint_authority": "9zaDnB5GBfWdrLFijnxMM6AhgFkdJdUEq5EvaTiohRYd",
+  "decimals": 9,
+  "initial_supply": "5000000000",
+  "usdt_mint": "3xLsk4gbTkwRwRhX4of16Nx2bJXV72VbChHPnZUERQ69",
+  "usdt_decimals": 6,
+  "quote_signer": "HgWPFCteTPZQJhr2dPzpbMJpNWDUu1USdVKJy7Ui6NgV",
+  "programs": {
+    "phl_airdrop": "91CLiE2W5bZnyUMvHKRmauqc9G132iQc74Q8hbaDCCC9",
+    "phl_sale": "DbwFoJW2yy9gPYxj57zBfCoEDz5dvUeJaDMEg4sobm2E",
+    "phl_pool": "9GCoKGXADt8Cjp7EAuxBSN8UCD2oD179smZHFVeQhev1",
+    "phl_membership": "E3QrV3ECT3gHWWPcc6i53Zy9NXBqTYB68uZd3RDgdB4p",
+    "phl_subscriptions": "9iEcAeYpenj7pBCWpetaTG3rBDWk5zro4zYRcicLgNKd",
+    "phl_rewards": "GbUpEe6xjs2Mn8iLycxqkYZHjKRXar74hzfSxK76i1fP"
+  },
+  "phl_airdrop": {
+    "config": "9MjBgFbZtsDbV8S69pfyYpWPvD4e5pMKh7zGPFqzgFYi",
+    "admin": "9zaDnB5GBfWdrLFijnxMM6AhgFkdJdUEq5EvaTiohRYd"
+  },
+  "phl_sale": {
+    "config": "9DRZ9jUcEun5bZuEApDf71m4Ytq6ykwXjmV1U8LjUCRd",
+    "phl_vault": "BMGu5V93AXNA8qStHN8xKX2w3QDD9FfJ3a5Uunwf5xdP",
+    "owner": "9zaDnB5GBfWdrLFijnxMM6AhgFkdJdUEq5EvaTiohRYd",
+    "treasury": "9zaDnB5GBfWdrLFijnxMM6AhgFkdJdUEq5EvaTiohRYd",
+    "min_price_e18": "1000000000000000",
+    "max_usdt_per_tx": "10000000000"
+  },
+  "phl_pool": {
+    "pool": "Gi5kEUpj9ff5hXn1xSQtp6wk3tjZh82qKmW88dJR6agz",
+    "phl_vault": "83a3HJAoVNoJtuadDrsWBFySuLwVzT3TtXDPy5CB9s27",
+    "usdt_vault": "JL4Vv2DAPm3JQE1t3dqdgbScxfr6wyWhA58cSePq8An",
+    "owner": "9zaDnB5GBfWdrLFijnxMM6AhgFkdJdUEq5EvaTiohRYd"
+  },
+  "kyc_signer": "14ScdPk2kzNgFcGbYvCf1snzsXfcfHaSwEBHSXMejjFf",
+  "dev_usdt_secondary": "62H74pnUZZGNBbRtaBWqDtePHfViLkz4yqpUN2B9Lntf",
+  "phl_membership": {
+    "config": "5VDJkYwVqiJE5Jtnd9GgTnPeDFXdXwUTqUhVatvTcwQw",
+    "owner": "9zaDnB5GBfWdrLFijnxMM6AhgFkdJdUEq5EvaTiohRYd",
+    "treasury": "9zaDnB5GBfWdrLFijnxMM6AhgFkdJdUEq5EvaTiohRYd",
+    "fee_recipient": "9zaDnB5GBfWdrLFijnxMM6AhgFkdJdUEq5EvaTiohRYd",
+    "kyc_signer": "14ScdPk2kzNgFcGbYvCf1snzsXfcfHaSwEBHSXMejjFf",
+    "usdt_price_usd_e8": 0,
+    "transfer_lock_duration": 2592000
+  },
+  "phl_subscriptions": {
+    "delegate": "4CfgiJ8Ey8cqkFWXaejXSJ78MvmFH82ruEJt8FdC1EKb",
+    "pro_config": "Armo7QSC46qGYhMtCHfVHzeedbx8UEo7dQUDBidx48i1",
+    "radio_config": "9sphS9iNBrtP2vWbRwNynoDpLyp43Nb775ZfDTs5XmW",
+    "admin_owner_keeper": "9zaDnB5GBfWdrLFijnxMM6AhgFkdJdUEq5EvaTiohRYd",
+    "receivers": "9zaDnB5GBfWdrLFijnxMM6AhgFkdJdUEq5EvaTiohRYd",
+    "executive_destination": "J8jMaP5H3yLkxPcKiaEEsUvSNrWYhxLsQGXGkmjnMTVb",
+    "development_destination": "62H74pnUZZGNBbRtaBWqDtePHfViLkz4yqpUN2B9Lntf",
+    "pro_monthly_payment": "10000000",
+    "pro_executive_share": "1000000",
+    "pro_period": 2592000,
+    "pro_alt_token": "CbMzB9psKpUNGq8z5MAjUkvfoTzksyBspEBAeGcKEPpx",
+    "radio_executive_share_bps": 1000
+  },
+  "phl_rewards": {
+    "config": "BqiQnd1XZAoFYheCCsH1dpQmq9jqAJA1CUCt2T27zPeH",
+    "vault": "66cCJJKyjEUaLVRHKYgXmWQ7rgmzPyGTFBLZwzWQo1kT",
+    "manager": "9zaDnB5GBfWdrLFijnxMM6AhgFkdJdUEq5EvaTiohRYd",
+    "fee_receiver": "2y3ed6vvjg1QyPEKkDGGmXoCDRgk3ZZKwSG8jaLk3PTL",
+    "charities": [
+      "BbePRdM1G8m9f4YJ3a2ayomHspD3Gqn6PLueVdJpzYay",
+      "DG9AqhqniGpFWUucPUVeHYjT5WdEpC5G38jbRz4MW3Lg"
+    ],
+    "smoke_user": "9Ya6U6Ppxtm9hi5zxTYzrKDay1FMKPRiDSpbnBEPWKjg",
+    "user_share_bps": 5000,
+    "charity_share_bps": 4000,
+    "development_share_bps": 1000,
+    "claim_delay": 60,
+    "max_claim_amount": "5000000000000"
+  }
+}

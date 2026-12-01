@@ -1,0 +1,34 @@
+skip_local_validator = true
+
+[toolchain]
+
+[features]
+resolution = true
+skip-lint = true
+
+[programs.localnet]
+phil_solana = "FceRYncf1veSgZSGYjfEk6vNLsNSjBegU5SjR5taLVig"
+phl_airdrop = "91CLiE2W5bZnyUMvHKRmauqc9G132iQc74Q8hbaDCCC9"
+phl_membership = "E3QrV3ECT3gHWWPcc6i53Zy9NXBqTYB68uZd3RDgdB4p"
+phl_pool = "9GCoKGXADt8Cjp7EAuxBSN8UCD2oD179smZHFVeQhev1"
+phl_sale = "DbwFoJW2yy9gPYxj57zBfCoEDz5dvUeJaDMEg4sobm2E"
+phl_rewards = "GbUpEe6xjs2Mn8iLycxqkYZHjKRXar74hzfSxK76i1fP"
+phl_subscriptions = "9iEcAeYpenj7pBCWpetaTG3rBDWk5zro4zYRcicLgNKd"
+
+[programs.devnet]
+phil_solana = "FceRYncf1veSgZSGYjfEk6vNLsNSjBegU5SjR5taLVig"
+phl_airdrop = "91CLiE2W5bZnyUMvHKRmauqc9G132iQc74Q8hbaDCCC9"
+phl_membership = "E3QrV3ECT3gHWWPcc6i53Zy9NXBqTYB68uZd3RDgdB4p"
+phl_pool = "9GCoKGXADt8Cjp7EAuxBSN8UCD2oD179smZHFVeQhev1"
+phl_sale = "DbwFoJW2yy9gPYxj57zBfCoEDz5dvUeJaDMEg4sobm2E"
+phl_rewards = "GbUpEe6xjs2Mn8iLycxqkYZHjKRXar74hzfSxK76i1fP"
+phl_subscriptions = "9iEcAeYpenj7pBCWpetaTG3rBDWk5zro4zYRcicLgNKd"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "cargo test"
+
+[hooks]
