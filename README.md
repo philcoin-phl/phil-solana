@@ -1,16 +1,29 @@
 # phil-solana
 
-Base dos programas Solana da Philcoin. É o equivalente ao `phil-contracts` (Foundry/Polygon), para o dia em que a migração acontecer.
+Philcoin's Solana programs. This is the counterpart of `phil-contracts` (Foundry/Polygon) for the migration.
 
-## Ferramentas
+## Programs
 
-| Ferramenta | Versão |
+| Program | Polygon contract | Doc |
+|---|---|---|
+| `phl_airdrop` | AirdropCampaignLibrary | `docs/programs/phl-airdrop.md` |
+| `phl_sale` | PHLSale | `docs/programs/phl-sale.md` |
+| `phl_pool` | PHLSizedFeeHook + Uniswap v4 pool | `docs/programs/phl-pool.md` |
+| `phl_membership` | MembershipSale + MembershipCertificate (founders) | `docs/programs/phl-membership.md` |
+| `phl_subscriptions` | PaymentProcessor + RadioSubscription | `docs/programs/phl-subscriptions.md` |
+| `phl_rewards` | RewardsLibrary | `docs/programs/phl-rewards.md` |
+
+Devnet program ids and accounts are in `deployments/devnet.json`; the devnet smoke run is in `docs/programs/devnet-smoke.md`.
+
+## Tooling
+
+| Tool | Version |
 |---|---|
-| Rust | toolchain fixada em `rust-toolchain.toml` |
-| Solana CLI (Agave) | 3.1.10, a recomendada pelo Anchor 1.1.2 |
-| Anchor | 1.1.2, instalado via `avm` |
+| Rust | toolchain pinned in `rust-toolchain.toml` |
+| Solana CLI (Agave) | 3.1.10, the one recommended by Anchor 1.1.2 |
+| Anchor | 1.1.2, installed with `avm` |
 
-**Instalação:**
+**Install:**
 
 ```bash
 sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
@@ -24,25 +37,25 @@ cargo install --git https://github.com/solana-foundation/anchor --tag v1.1.2 avm
 avm install 1.1.2 && avm use 1.1.2
 ```
 
-Depois, coloque no `PATH`: `~/.local/share/solana/install/active_release/bin` e `~/.avm/bin`.
+Then add `~/.local/share/solana/install/active_release/bin` and `~/.avm/bin` to your `PATH`.
 
-## Do Foundry para o Anchor
+## From Foundry to Anchor
 
-| Foundry / Polygon | Aqui |
+| Foundry / Polygon | Here |
 |---|---|
 | Amoy | devnet (`solana config set --url devnet`) |
-| faucet Amoy | `solana airdrop 2` ou https://faucet.solana.com |
+| Amoy faucet | `solana airdrop 2` or https://faucet.solana.com |
 | `forge build` | `anchor build` |
-| `forge test` | `anchor test` (roda `cargo test` com LiteSVM; não precisa de nó) |
+| `forge test` | `anchor test` (runs `cargo test` with LiteSVM; no node needed) |
 | `anvil` | `solana-test-validator` |
-| `forge script` | `anchor deploy` + scripts em `scripts/` |
-| proxy UUPS | programa já nasce atualizável (upgrade authority) |
+| `forge script` | `anchor deploy` + scripts in `scripts/` |
+| UUPS proxy | programs are upgradeable from the start (upgrade authority) |
 | Safe | Squads |
-| ERC-20 | SPL Token (não precisa escrever contrato) |
+| ERC-20 | SPL Token (no contract to write) |
 
-## Token PHL de teste
+## Test PHL token
 
-O PHL na Solana tem **9 casas decimais**. Com 18, o supply de 5 bilhões não caberia num saldo SPL (`u64`).
+PHL on Solana has **9 decimals**. With 18, the 5 billion supply would not fit in an SPL balance (`u64`).
 
 ```bash
 ./scripts/create-phl-mint.sh localnet
@@ -52,14 +65,15 @@ O PHL na Solana tem **9 casas decimais**. Com 18, o supply de 5 bilhões não ca
 ./scripts/create-phl-mint.sh devnet
 ```
 
-- **localnet** precisa de `solana-test-validator` rodando.
-- **devnet** precisa de SOL de teste na carteira `~/.config/solana/id.json`.
-- O endereço do mint fica em `deployments/<rede>.json`.
-- Na devnet o script não recria o token se ele já existir.
+- **localnet** needs `solana-test-validator` running.
+- **devnet** needs test SOL in the `~/.config/solana/id.json` wallet.
+- The mint address is written to `deployments/<network>.json`.
+- On devnet the script does not recreate the token if it already exists.
 
-## Estrutura
+## Layout
 
-- `programs/phil-solana`: programa de exemplo do Anchor (contador), usado só para validar build e teste. Os programas reais (assinatura, venda, founders) entram como novos diretórios em `programs/`.
-- `scripts/`: operações de rede (mint, deploy).
-- `deployments/`: endereços por rede.
-- `docs/migracao/`: estudo e mapa de tudo que hoje toca a Polygon, com o destino de cada peça na Solana.
+- `programs/`: Anchor programs. `programs/phil-solana` is the Anchor example (counter), kept only to validate build and test.
+- `scripts/`: network operations (mint, devnet smoke client).
+- `deployments/`: addresses per network.
+- `docs/programs/`: one doc per program, with divergences from the Solidity source.
+- `docs/migration/`: study and map of everything that touches Polygon today, with where each piece lands on Solana.

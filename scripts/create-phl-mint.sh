@@ -8,12 +8,12 @@ initial_supply=5000000000
 case "$cluster" in
   localnet) rpc_url="http://127.0.0.1:8899" ;;
   devnet) rpc_url="https://api.devnet.solana.com" ;;
-  *) echo "uso: $0 [localnet|devnet]" >&2; exit 1 ;;
+  *) echo "usage: $0 [localnet|devnet]" >&2; exit 1 ;;
 esac
 
 deployment_file="deployments/${cluster}.json"
 if [ "$cluster" != "localnet" ] && [ -f "$deployment_file" ]; then
-  echo "PHL já criado em $cluster:"
+  echo "PHL already created on $cluster:"
   cat "$deployment_file"
   exit 0
 fi
